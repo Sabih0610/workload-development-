@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Power BI Telemetry Dashboard</title>
+  <style>
+    :root {
+      --bg: #06111f;
+      --bg-soft: #091a2c;
+      --panel: #0d2034;
+      --panel-strong: #102842;
+      --line: #1e3d5d;
+      --line-soft: #17304b;
+      --text: #e9f4ff;
+      --muted: #91a9c0;
+      --subtle: #5f7891;
+      --accent: #31c8ff;
+      --accent-blue: #3b82f6;
+      --good: #2dd4a7;
+      --good-bg: #12392f;
+      --warn: #fbbf24;
+      --warn-bg: #3d3112;
+      --bad: #fb7185;
+      --shadow: 0 20px 70px rgba(0, 0, 0, 0.32);
+    }
+
+    * {
+      box-sizing: border-box;
+      letter-spacing: 0;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        linear-gradient(180deg, rgba(10, 30, 51, 0.96), rgba(6, 17, 31, 1)),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    .page {
+      width: min(1440px, 100%);
+      margin: 0 auto;
+      padding: 28px;
+    }
+
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 32px;
+      line-height: 1.15;
+      font-weight: 750;
+    }
+
+    .subtitle {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.5;
+      max-width: 760px;
+    }
+
+    .status-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .live-pill,
+    .engagement-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 36px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(13, 32, 52, 0.78);
+      color: var(--text);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--warn);
+      box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.12);
+      flex: 0 0 auto;
+    }
+
+    .dot.connected {
+      background: var(--good);
+      box-shadow: 0 0 0 4px rgba(45, 212, 167, 0.14);
+    }
+
+    .dot.error {
+      background: var(--bad);
+      box-shadow: 0 0 0 4px rgba(251, 113, 133, 0.14);
+    }
+
+    .engagement-pill.active {
+      border-color: rgba(49, 200, 255, 0.55);
+      background: rgba(49, 200, 255, 0.12);
+    }
+
+    .grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .kpi-grid {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      margin-bottom: 18px;
+    }
+
+    .card,
+    .panel {
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      background: rgba(13, 32, 52, 0.92);
+      box-shadow: var(--shadow);
+    }
+
+    .card {
+      min-height: 128px;
+      padding: 17px;
+      overflow: hidden;
+    }
+
+    .card-label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .card-value {
+      min-height: 42px;
+      color: var(--text);
+      font-size: 32px;
+      line-height: 1.1;
+      font-weight: 780;
+      overflow-wrap: anywhere;
+    }
+
+    .card-meta {
+      margin-top: 11px;
+      color: var(--subtle);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .content-grid {
+      grid-template-columns: minmax(0, 1fr) 340px;
+      align-items: start;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px 18px 14px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 750;
+    }
+
+    .panel-subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 980px;
+    }
+
+    th,
+    td {
+      padding: 13px 16px;
+      text-align: left;
+      border-bottom: 1px solid rgba(30, 61, 93, 0.65);
+      vertical-align: middle;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    th {
+      color: var(--muted);
+      background: rgba(9, 26, 44, 0.76);
+      font-weight: 700;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    td {
+      color: #d9e9f8;
+    }
+
+    tbody tr {
+      transition: background 180ms ease, box-shadow 180ms ease;
+    }
+
+    tbody tr:hover {
+      background: rgba(49, 200, 255, 0.06);
+    }
+
+    tbody tr.is-new {
+      animation: row-flash 1200ms ease-out;
+    }
+
+    @keyframes row-flash {
+      0% {
+        background: rgba(49, 200, 255, 0.18);
+        box-shadow: inset 3px 0 0 var(--accent);
+      }
+      100% {
+        background: transparent;
+        box-shadow: inset 3px 0 0 transparent;
+      }
+    }
+
+    .mono {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 72px;
+      min-height: 26px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 750;
+      border: 1px solid transparent;
+    }
+
+    .badge.valid {
+      color: #bff8e8;
+      background: var(--good-bg);
+      border-color: rgba(45, 212, 167, 0.38);
+    }
+
+    .badge.duplicate {
+      color: #ffeab0;
+      background: var(--warn-bg);
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+
+    .feed {
+      list-style: none;
+      padding: 10px 18px 18px;
+      margin: 0;
+      display: grid;
+      gap: 10px;
+    }
+
+    .feed-item {
+      display: grid;
+      grid-template-columns: 10px minmax(0, 1fr);
+      gap: 11px;
+      align-items: start;
+      padding: 11px 0;
+      border-bottom: 1px solid rgba(30, 61, 93, 0.55);
+    }
+
+    .feed-item:last-child {
+      border-bottom: 0;
+    }
+
+    .feed-marker {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      margin-top: 5px;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px rgba(49, 200, 255, 0.1);
+    }
+
+    .feed-message {
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .feed-detail {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .empty {
+      padding: 38px 18px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 14px;
+    }
+
+    .footer-note {
+      margin-top: 18px;
+      color: var(--subtle);
+      font-size: 12px;
+      text-align: right;
+    }
+
+    @media (max-width: 1180px) {
+      .kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .content-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .page {
+        padding: 18px;
+      }
+
+      .header {
+        flex-direction: column;
+      }
+
+      .status-cluster {
+        justify-content: flex-start;
+      }
+
+      h1 {
+        font-size: 26px;
+      }
+
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .card {
+        min-height: 108px;
+      }
+
+      .card-value {
+        font-size: 27px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="header">
+      <div>
+        <p class="eyebrow">Power BI telemetry</p>
+        <h1>Live Test Events Dashboard</h1>
+        <p class="subtitle">Real-time report interaction events captured by the local pixel collector.</p>
+      </div>
+      <div class="status-cluster">
+        <div class="live-pill" aria-live="polite">
+          <span id="live-dot" class="dot"></span>
+          <span id="live-status">Connecting</span>
+        </div>
+        <div id="engagement-pill" class="engagement-pill" aria-live="polite">
+          <span id="engagement-text">Waiting for interaction</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="grid kpi-grid" aria-label="Telemetry KPIs">
+      <article class="card">
+        <div class="card-label">Total Events</div>
+        <div id="kpi-total" class="card-value">0</div>
+        <div class="card-meta">All captured pixel hits</div>
+      </article>
+      <article class="card">
+        <div class="card-label">Events Last 5 Minutes</div>
+        <div id="kpi-last5" class="card-value">0</div>
+        <div class="card-meta">Rolling activity window</div>
+      </article>
+      <article class="card">
+        <div class="card-label">Last Event Time</div>
+        <div id="kpi-last-time" class="card-value">None</div>
+        <div class="card-meta">Local browser time</div>
+      </article>
+      <article class="card">
+        <div class="card-label">Latest Context</div>
+        <div id="kpi-context" class="card-value">None</div>
+        <div class="card-meta">Current ctx payload</div>
+      </article>
+      <article class="card">
+        <div class="card-label">Duplicate Events</div>
+        <div id="kpi-duplicates" class="card-value">0</div>
+        <div class="card-meta">Marked by 10-second key</div>
+      </article>
+      <article class="card">
+        <div class="card-label">Tracked Report</div>
+        <div id="kpi-report" class="card-value">None</div>
+        <div class="card-meta">Latest report_id</div>
+      </article>
+    </section>
+
+    <section class="grid content-grid">
+      <section class="panel" aria-labelledby="table-title">
+        <div class="panel-header">
+          <div>
+            <h2 id="table-title" class="panel-title">Live Event Stream</h2>
+            <p class="panel-subtitle">Newest events appear first.</p>
+          </div>
+          <span id="table-count" class="muted">0 rows</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Received At</th>
+                <th>Report ID</th>
+                <th>Page</th>
+                <th>Event Type</th>
+                <th>Context</th>
+                <th>User</th>
+                <th>Duplicate</th>
+                <th>Remote IP</th>
+              </tr>
+            </thead>
+            <tbody id="events-body">
+              <tr>
+                <td colspan="8" class="empty">Loading events</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <aside class="panel" aria-labelledby="feed-title">
+        <div class="panel-header">
+          <div>
+            <h2 id="feed-title" class="panel-title">Activity Feed</h2>
+            <p class="panel-subtitle">Human-friendly interaction trail.</p>
+          </div>
+        </div>
+        <ul id="activity-feed" class="feed">
+          <li class="empty">Loading activity</li>
+        </ul>
+      </aside>
+    </section>
+
+    <p id="updated-at" class="footer-note">Updated on load</p>
+  </main>
+
+  <script>
+    const MAX_ROWS = 25;
+    const ACTIVITY_LIMIT = 9;
+    const state = {
+      events: [],
+      stats: {
+        total_events: 0,
+        events_last_5_minutes: 0,
+        duplicate_events: 0,
+        latest_event: null
+      },
+      newestEventId: null,
+      source: null
+    };
+
+    const els = {
+      liveDot: document.getElementById("live-dot"),
+      liveStatus: document.getElementById("live-status"),
+      engagementPill: document.getElementById("engagement-pill"),
+      engagementText: document.getElementById("engagement-text"),
+      total: document.getElementById("kpi-total"),
+      last5: document.getElementById("kpi-last5"),
+      duplicates: document.getElementById("kpi-duplicates"),
+      lastTime: document.getElementById("kpi-last-time"),
+      context: document.getElementById("kpi-context"),
+      report: document.getElementById("kpi-report"),
+      tableBody: document.getElementById("events-body"),
+      tableCount: document.getElementById("table-count"),
+      feed: document.getElementById("activity-feed"),
+      updatedAt: document.getElementById("updated-at")
+    };
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function valueOrDash(value) {
+      const text = String(value ?? "").trim();
+      return text || "-";
+    }
+
+    function formatNumber(value) {
+      return new Intl.NumberFormat().format(Number(value || 0));
+    }
+
+    function formatDateTime(value) {
+      if (!value) {
+        return "None";
+      }
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) {
+        return value;
+      }
+      return new Intl.DateTimeFormat(undefined, {
+        month: "short",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      }).format(date);
+    }
+
+    function formatTableTime(value) {
+      if (!value) {
+        return "-";
+      }
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) {
+        return value;
+      }
+      return new Intl.DateTimeFormat(undefined, {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      }).format(date);
+    }
+
+    function setLiveStatus(status) {
+      els.liveDot.classList.remove("connected", "error");
+      if (status === "connected") {
+        els.liveDot.classList.add("connected");
+        els.liveStatus.textContent = "Live";
+      } else if (status === "error") {
+        els.liveDot.classList.add("error");
+        els.liveStatus.textContent = "Reconnecting";
+      } else {
+        els.liveStatus.textContent = "Connecting";
+      }
+    }
+
+    function optionMessage(ctx) {
+      const normalized = String(ctx || "").trim().toLowerCase().replaceAll("-", "_").replaceAll(" ", "_");
+      if (normalized === "option_a") {
+        return "Option A selected";
+      }
+      if (normalized === "option_b") {
+        return "Option B selected";
+      }
+      if (normalized === "option_c") {
+        return "Option C selected";
+      }
+      return null;
+    }
+
+    function activityMessage(event) {
+      const option = optionMessage(event.ctx);
+      if (option) {
+        return option;
+      }
+      if (event.event_type === "slicer_change") {
+        return valueOrDash(event.ctx) + " selected";
+      }
+      return valueOrDash(event.event_type) + " received";
+    }
+
+    function renderKpis() {
+      const latest = state.stats.latest_event || state.events[0] || null;
+      els.total.textContent = formatNumber(state.stats.total_events);
+      els.last5.textContent = formatNumber(state.stats.events_last_5_minutes);
+      els.duplicates.textContent = formatNumber(state.stats.duplicate_events);
+      els.lastTime.textContent = latest ? formatDateTime(latest.received_at) : "None";
+      els.context.textContent = latest ? valueOrDash(latest.ctx) : "None";
+      els.report.textContent = latest ? valueOrDash(latest.report_id) : "None";
+
+      const active = latest && latest.event_type === "slicer_change";
+      els.engagementPill.classList.toggle("active", Boolean(active));
+      els.engagementText.textContent = active
+        ? "Active engagement detected"
+        : "Waiting for interaction";
+    }
+
+    function duplicateBadge(event) {
+      if (event.is_duplicate) {
+        return '<span class="badge duplicate">Duplicate</span>';
+      }
+      return '<span class="badge valid">Valid</span>';
+    }
+
+    function renderTable() {
+      els.tableCount.textContent = state.events.length + (state.events.length === 1 ? " row" : " rows");
+      if (!state.events.length) {
+        els.tableBody.innerHTML = '<tr><td colspan="8" class="empty">No events yet</td></tr>';
+        return;
+      }
+
+      els.tableBody.innerHTML = state.events.map((event) => {
+        const isNew = event.event_id && event.event_id === state.newestEventId;
+        return `
+          <tr class="${isNew ? "is-new" : ""}">
+            <td class="mono">${escapeHtml(formatTableTime(event.received_at))}</td>
+            <td>${escapeHtml(valueOrDash(event.report_id))}</td>
+            <td>${escapeHtml(valueOrDash(event.page))}</td>
+            <td>${escapeHtml(valueOrDash(event.event_type))}</td>
+            <td>${escapeHtml(valueOrDash(event.ctx))}</td>
+            <td>${escapeHtml(valueOrDash(event.user))}</td>
+            <td>${duplicateBadge(event)}</td>
+            <td class="mono">${escapeHtml(valueOrDash(event.remote_ip))}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderFeed() {
+      const feedEvents = state.events.slice(0, ACTIVITY_LIMIT);
+      if (!feedEvents.length) {
+        els.feed.innerHTML = '<li class="empty">No activity yet</li>';
+        return;
+      }
+
+      els.feed.innerHTML = feedEvents.map((event) => `
+        <li class="feed-item">
+          <span class="feed-marker"></span>
+          <span>
+            <span class="feed-message">${escapeHtml(activityMessage(event))}</span>
+            <span class="feed-detail">${escapeHtml(formatDateTime(event.received_at))} · ${escapeHtml(valueOrDash(event.page))}</span>
+          </span>
+        </li>
+      `).join("");
+    }
+
+    function renderUpdatedAt() {
+      const now = new Intl.DateTimeFormat(undefined, {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      }).format(new Date());
+      els.updatedAt.textContent = "Updated " + now;
+    }
+
+    function renderAll() {
+      renderKpis();
+      renderTable();
+      renderFeed();
+      renderUpdatedAt();
+    }
+
+    function withinLastFiveMinutes(event) {
+      const timestamp = new Date(event.received_at).getTime();
+      if (Number.isNaN(timestamp)) {
+        return true;
+      }
+      return Date.now() - timestamp <= 5 * 60 * 1000;
+    }
+
+    function applyLiveEvent(event) {
+      if (!event || !event.event_id) {
+        return;
+      }
+
+      state.events = [
+        event,
+        ...state.events.filter((existing) => existing.event_id !== event.event_id)
+      ].slice(0, MAX_ROWS);
+
+      state.stats.total_events = Number(state.stats.total_events || 0) + 1;
+      if (withinLastFiveMinutes(event)) {
+        state.stats.events_last_5_minutes = Number(state.stats.events_last_5_minutes || 0) + 1;
+      }
+      if (event.is_duplicate) {
+        state.stats.duplicate_events = Number(state.stats.duplicate_events || 0) + 1;
+      }
+      state.stats.latest_event = event;
+      state.newestEventId = event.event_id;
+      renderAll();
+    }
+
+    async function fetchJson(path) {
+      const response = await fetch(path, { cache: "no-store" });
+      if (!response.ok) {
+        throw new Error(path + " returned " + response.status);
+      }
+      return response.json();
+    }
+
+    async function refreshStats() {
+      const stats = await fetchJson("/dashboard/stats");
+      state.stats = stats;
+      renderAll();
+    }
+
+    async function initialLoad() {
+      const [stats, events] = await Promise.all([
+        fetchJson("/dashboard/stats"),
+        fetchJson("/events?limit=" + MAX_ROWS)
+      ]);
+      state.stats = stats;
+      state.events = events;
+      state.newestEventId = events[0] && events[0].event_id;
+      renderAll();
+    }
+
+    function connectStream() {
+      if (state.source) {
+        state.source.close();
+      }
+
+      setLiveStatus("connecting");
+      state.source = new EventSource("/events/stream");
+      state.source.addEventListener("open", () => setLiveStatus("connected"));
+      state.source.addEventListener("error", () => setLiveStatus("error"));
+      state.source.addEventListener("raw_event", (message) => {
+        setLiveStatus("connected");
+        try {
+          applyLiveEvent(JSON.parse(message.data));
+        } catch (error) {
+          console.error("Unable to parse SSE payload", error);
+        }
+      });
+    }
+
+    async function start() {
+      try {
+        await initialLoad();
+        connectStream();
+        window.setInterval(() => {
+          refreshStats().catch((error) => console.error("Stats refresh failed", error));
+        }, 15000);
+      } catch (error) {
+        console.error(error);
+        setLiveStatus("error");
+        els.tableBody.innerHTML = '<tr><td colspan="8" class="empty">Unable to load events</td></tr>';
+        els.feed.innerHTML = '<li class="empty">Unable to load activity</li>';
+      }
+    }
+
+    start();
+  </script>
+</body>
+</html>
